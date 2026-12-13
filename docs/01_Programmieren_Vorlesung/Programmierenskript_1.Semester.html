@@ -2221,9 +2221,53 @@ public enum CarBrand {
 * ein kaskadierender Aufruf super.super.x() ist nicht möglich
 * this ist eine Referenzvariable, die beim Anlegen des Objekts automatisch erzeugt wird und auf das aktuelle Objekt zeigt
 * über die this-Referenz können eigene Methoden, Instanz- und Klassenattribute angesprochen werden
-* mithilfe von this(Übergabeparamter) oder super(Übergabeparameter) können Konstruktoren verkettet werden
-* this() und super() müssen bei verketteten Konstruktoraufrufen immer die als erste Anweisung im Konstruktor stehen
-* this() verweist auf Konstruktoren der aktuellen und super() auf Konstruktoren der Superklasse
+* mit `this(...)` wird ein anderer Konstruktor derselben Klasse aufgerufen, mit `super(...)` ein Konstruktor der direkten Superklasse
+* **Bis Java 24 (ohne Preview):** Ein explizites `this(...)` oder `super(...)` muss die erste Anweisung im Konstruktor sein.
+* **Ab Java 25:** Vor dem expliziten Konstruktoraufruf sind bestimmte Anweisungen erlaubt (*Flexible Constructor Bodies*). Der Aufruf darf trotzdem weiterhin an erster Stelle stehen.
+* Ohne explizites `this(...)` oder `super(...)` ruft Java weiterhin zuerst implizit `super()` auf. Dafür muss ein zugänglicher parameterloser Konstruktor der Superklasse existieren.
+
+----
+### Was darf vor `super(...)` stehen?
+
+<div>
+
+* **Erlaubt:** Parameter prüfen, lokale Variablen berechnen, statische Hilfsmethoden aufrufen oder bei ungültigen Werten eine Exception werfen.
+* **Auch erlaubt:** Ein in der aktuellen Klasse deklariertes Instanzattribut ohne Initialwert in der Deklaration mit einer einfachen Zuweisung `=` setzen, z. B. `this.startnummer = startnummer;`.
+* **Nicht erlaubt:** Instanzattribute des entstehenden Objekts lesen, geerbte Instanzattribute setzen, Instanzmethoden auf dem entstehenden Objekt aufrufen oder `this` als Referenz weitergeben. Das gilt auch ohne ausgeschriebenes `this` oder `super`.
+* `++` und `+=` lesen den bisherigen Wert und sind deshalb für solche Instanzattribute davor nicht erlaubt.
+
+Die Regeln gelten auch vor `this(...)` und für die Argumente des jeweiligen Konstruktoraufrufs. Mehr dazu: [JEP 513](https://openjdk.org/jeps/513) und [Java-Sprachspezifikation § 8.8.7](https://docs.oracle.com/javase/specs/jls/se25/html/jls-8.html#jls-8.8.7).
+
+</div><!-- .element style="font-size: 0.8em;" -->
+
+----
+### Beispiel: Rennwagen (ab Java 25)
+
+```Java
+class Fahrzeug {
+  protected int hoechstgeschwindigkeit;
+
+  Fahrzeug(int hoechstgeschwindigkeit) {
+    this.hoechstgeschwindigkeit = hoechstgeschwindigkeit;
+  }
+}
+
+class Rennwagen extends Fahrzeug {
+  private final int startnummer;
+
+  Rennwagen(int startnummer, int hoechstgeschwindigkeit) {
+    if (startnummer <= 0) {
+      throw new IllegalArgumentException("Ungültige Startnummer");
+    }
+    this.startnummer = startnummer; // OK: eigenes Feld setzen
+    // if (this.startnummer > 99) { ... }  // Fehler: eigenes Feld lesen
+    // super.hoechstgeschwindigkeit = 300; // Fehler: geerbtes Feld setzen
+    super(hoechstgeschwindigkeit); // OK: Hier wird der Parameter übergeben.
+  }
+}
+```
+
+Der Parameter `hoechstgeschwindigkeit` darf verwendet werden. `this.hoechstgeschwindigkeit` wäre dagegen ein Zugriff auf das geerbte Instanzattribut.
 
 ---
 ## Casting von Referenztypen
