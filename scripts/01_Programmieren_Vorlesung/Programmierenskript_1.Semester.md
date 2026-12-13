@@ -2217,8 +2217,8 @@ public enum CarBrand {
 
 <div>
 
-* **Erlaubt:** Parameter prüfen, lokale Variablen berechnen, statische Hilfsmethoden aufrufen oder bei ungültigen Werten eine Exception werfen.
-* **Auch erlaubt:** Ein in der aktuellen Klasse deklariertes Instanzattribut ohne Initialwert in der Deklaration mit einer einfachen Zuweisung `=` setzen, z. B. `this.startnummer = startnummer;`.
+* **Erlaubt:** Parameter prüfen, lokale Variablen berechnen, statische Hilfsmethoden aufrufen oder bei fehlenden Werten einen Standardwert einsetzen.
+* **Auch erlaubt:** Ein in der aktuellen Klasse deklariertes Instanzattribut ohne Initialwert in der Deklaration mit einer einfachen Zuweisung `=` setzen, z. B. `this.breed = selectedBreed;`.
 * **Nicht erlaubt:** Instanzattribute des entstehenden Objekts lesen, geerbte Instanzattribute setzen, Instanzmethoden auf dem entstehenden Objekt aufrufen oder `this` als Referenz weitergeben. Das gilt auch ohne ausgeschriebenes `this` oder `super`.
 * `++` und `+=` lesen den bisherigen Wert und sind deshalb für solche Instanzattribute davor nicht erlaubt.
 
@@ -2227,33 +2227,26 @@ Die Regeln gelten auch vor `this(...)` und für die Argumente des jeweiligen Kon
 </div><!-- .element style="font-size: 0.8em;" -->
 
 ----
-### Beispiel: Rennwagen (ab Java 25)
+### Beispiel: `Animal` und `Dog` (ab Java 25)
+
+Ausschnitt aus `Dog extends Animal`: Fehlt die Rasse, wird der Standardwert `"Unbekannt"` verwendet. `Animal` bleibt unverändert.
 
 ```Java
-class Fahrzeug {
-  protected int hoechstgeschwindigkeit;
+private String breed;
 
-  Fahrzeug(int hoechstgeschwindigkeit) {
-    this.hoechstgeschwindigkeit = hoechstgeschwindigkeit;
+public Dog(String name, float weight, float height, String breed) {
+  String selectedBreed = breed;
+  if (selectedBreed == null || selectedBreed.isBlank()) {
+    selectedBreed = "Unbekannt";
   }
-}
-
-class Rennwagen extends Fahrzeug {
-  private final int startnummer;
-
-  Rennwagen(int startnummer, int hoechstgeschwindigkeit) {
-    if (startnummer <= 0) {
-      throw new IllegalArgumentException("Ungültige Startnummer");
-    }
-    this.startnummer = startnummer; // OK: eigenes Feld setzen
-    // if (this.startnummer > 99) { ... }  // Fehler: eigenes Feld lesen
-    // super.hoechstgeschwindigkeit = 300; // Fehler: geerbtes Feld setzen
-    super(hoechstgeschwindigkeit); // OK: Hier wird der Parameter übergeben.
-  }
+  this.breed = selectedBreed;  // OK: eigenes Instanzattribut setzen
+  // this.breed.isBlank();    // Fehler: Instanzattribut lesen
+  // getName();               // Fehler: geerbte Instanzmethode aufrufen
+  super(name, weight, height);
 }
 ```
 
-Der Parameter `hoechstgeschwindigkeit` darf verwendet werden. `this.hoechstgeschwindigkeit` wäre dagegen ein Zugriff auf das geerbte Instanzattribut.
+`selectedBreed` ist eine lokale Variable. `this.breed` gehört dagegen zum Hund, der gerade erzeugt wird. Vor `super(...)` darf der Konstruktor dieses eigene Feld setzen, aber nicht lesen. Geerbte Instanzattribute darf er auch dann nicht setzen, wenn sie sichtbar wären.
 
 ---
 ## Casting von Referenztypen
