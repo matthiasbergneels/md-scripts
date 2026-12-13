@@ -1440,7 +1440,7 @@ statement4;
 * Sie kennen die unterschiedlichen Sichtbarkeiten von Attributen und Methoden.
 * Sie können Methoden überladen.
 * Sie kennen die Begriffe der Klassenattribute und –methoden.
-* Sie können Objekte mit dem Garbage Collector zerstören.
+* Sie können erläutern, wann der Garbage Collector den Speicher eines Objekts freigeben kann.
 * Sie kennen die Begriffe Assoziation, Aggregation und Komposition
 
 
@@ -1951,21 +1951,14 @@ public class Car {
 ## Objekte löschen mit dem Garbage-Collector
 <div>
 
-* nicht mehr benötigte Objekte belasten den Speicher und müssen daher „eingesammelt“ werden
-* diese Aufgabe übernimmt der Garbage Collector
-* benötigte Objekte sind dadurch gekennzeichnet, dass sie noch referenziert sind (reachable)
-* sobald keine Referenzvariable mehr auf das Objekt verweist, wird das Objekt vom Garbage Collector zerstört (unreachable)
-* Java verfügt über eine automatische Garbage Collection
-* der Garbage Collector in Java startet, wenn die Virtual Machine für neue Objekte Speicherplatz benötigt
-* explizit kann der Garbage Collector auch über den Befehl System.gc(); gestartet werden
-* der Garbage Collector ruft den Destruktor eines Objektes
-* (**Deprecated seit Java 9, entfernt in Java 18**) Destruktoren sind parameterlose Methoden mit dem Namen
+* Der Garbage Collector kann Speicher von Objekten freigeben, die das laufende Programm nicht mehr erreichen kann.
+* Ein Objekt ist **erreichbar** (*reachable*), wenn es von einer noch verwendbaren Referenz aus direkt oder über eine Referenzkette erreicht werden kann, z. B. über ein Array oder das Attribut eines erreichbaren Objekts.
+* Ein Objekt ist **nicht erreichbar** (*unreachable*), wenn es keine solche Referenzkette mehr gibt. Der Speicher **kann** dann freigegeben werden. Ob und wann das geschieht, ist nicht garantiert.
+* `System.gc()` bittet die JVM, eine Garbage Collection in Betracht zu ziehen. Der Aufruf garantiert weder, dass ein bestimmtes Objekt eingesammelt wird, noch wann Speicher freigegeben wird.
 
-```Java
-protected void finalize();
-```
+> **Merke:** Am Breakpoint beurteilen wir die Erreichbarkeit eines Objekts, nicht den Zeitpunkt der Speicherfreigabe.
 
-> **Hinweis:** `finalize()` ist seit Java 9 deprecated und wurde in Java 18 entfernt. Moderne Alternative: `AutoCloseable` mit `try-with-resources`.
+[Java-API: `System.gc()`](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/System.html#gc())
 
 </div><!-- .element style="font-size: 0.8em;" -->
 
@@ -2111,7 +2104,6 @@ class SubClass extends SuperClass { }
   * equals() – vergleicht zwei Objekte miteinander
   * hashCode() – berechnet den Hashwert eines Objektes
   * clone() – kopiert zwei Objekte
-  * finalize() – ist der Destruktor
 * in Referenzvariablen vom Typ Object können alle beliebigen Objektreferenzen gespeichert werden (vgl. Upcast / widening reference conversion)
 
 ----
