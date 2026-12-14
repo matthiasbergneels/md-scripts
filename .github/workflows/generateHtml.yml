@@ -2,10 +2,20 @@ name: generateHtml
 
 on:
   push:
+    branches:
+      - main
   workflow_dispatch:
+
+concurrency:
+  group: generate-html-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
 
 jobs:
   build:
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
 
     steps:
@@ -14,7 +24,7 @@ jobs:
       with:
         node-version: '18'
 
-    - name: checkout main
+    - name: Checkout triggering commit
       uses: actions/checkout@v4
 
     - name: Install Chromium system dependencies
@@ -41,15 +51,48 @@ jobs:
     - name: Generate HTML static folder docs
       run: npm run publishHtml
 
-    - name: Commit static HTML files
+    - name: Publish generated HTML if branch is current
+      shell: bash
+      env:
+        TARGET_REF: ${{ github.ref }}
       run: |
-        git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git config --local user.name "github-actions[bot]"
-        git add .
-        git commit -m "Automated HTML generation for GitHub Pages"
+        set -euo pipefail
+        base_sha=$(git rev-parse HEAD)
 
-    - name: GitHub Push changes to current branch
-      uses: ad-m/github-push-action@v0.6.0
-      with:
-        github_token: ${{ secrets.GITHUB_TOKEN }}
-        branch: ${{ github.ref }}
+        remote_tip() {
+          git ls-remote origin "$TARGET_REF" | cut -f1
+        }
+
+        remote_sha=$(remote_tip)
+        if [[ "$remote_sha" != "$base_sha" ]]; then
+          echo '::notice::Der Branch hat sich seit dem Build geändert. HTML wird nicht veröffentlicht.'
+          exit 0
+        fi
+
+        git add -A -- docs
+        if git diff --cached --quiet -- docs; then
+          echo 'Keine Änderungen am generierten HTML.'
+          exit 0
+        fi
+
+        git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        git config --local user.name 'github-actions[bot]'
+        git commit -m 'Automated HTML generation for GitHub Pages'
+        generated_sha=$(git rev-parse HEAD)
+
+        if git push origin "HEAD:$TARGET_REF"; then
+          exit 0
+        fi
+
+        # Ein neuer Push kann auch zwischen Prüfung und Veröffentlichung eintreffen.
+        remote_sha=$(remote_tip)
+        if [[ "$remote_sha" == "$generated_sha" ]]; then
+          exit 0
+        fi
+        if [[ "$remote_sha" != "$base_sha" ]]; then
+          echo '::notice::Der Branch hat sich während des Pushs geändert. Der neuere Stand bleibt unverändert.'
+          exit 0
+        fi
+
+        echo '::error::Push fehlgeschlagen, obwohl der Branch unverändert ist.'
+        exit 1
