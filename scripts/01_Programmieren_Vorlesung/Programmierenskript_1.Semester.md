@@ -1957,7 +1957,7 @@ public class Car {
 * Nicht jeder GC-Lauf untersucht den gesamten Speicher. Das Programm kann deshalb nicht vorhersagen, bei welchem Lauf der Speicher eines bestimmten Objekts freigegeben wird.
 * `System.gc()` bittet die JVM um eine Garbage Collection, erzwingt sie aber nicht.
 
-> **Merke:** Am Breakpoint beurteilen wir die Erreichbarkeit eines Objekts, nicht den Zeitpunkt der Speicherfreigabe.
+> **Merke:** Zu einem bestimmten Zeitpunkt im Programmablauf betrachten wir, ob ein Objekt noch erreichbar ist. Daraus lässt sich nicht ableiten, wann sein Speicher freigegeben wird.
 
 [Java-API: `System.gc()`](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/System.html#gc())
 
