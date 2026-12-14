@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -26,6 +26,8 @@ jobs:
 
     - name: Checkout triggering commit
       uses: actions/checkout@v4
+      with:
+        persist-credentials: false
 
     - name: Install Chromium system dependencies
       run: |
@@ -48,51 +50,46 @@ jobs:
     - name: Setup project
       run: npm install
 
-    - name: Generate HTML static folder docs
+    - name: Generate HTML and PDFs
       run: npm run publishHtml
 
-    - name: Publish generated HTML if branch is current
+    - name: Validate generated site
+      run: |
+        test -s docs/index.html
+        test -s docs/pdfdownloads/ProgrammierenSkript_1Semester.pdf
+
+    - name: Upload generated site
+      uses: actions/upload-pages-artifact@v4
+      with:
+        path: docs
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+    - name: Verify the build still matches main
+      id: verify
       shell: bash
       env:
-        TARGET_REF: ${{ github.ref }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        base_sha=$(git rev-parse HEAD)
-
-        remote_tip() {
-          git ls-remote origin "$TARGET_REF" | cut -f1
-        }
-
-        remote_sha=$(remote_tip)
-        if [[ "$remote_sha" != "$base_sha" ]]; then
-          echo '::notice::Der Branch hat sich seit dem Build geändert. HTML wird nicht veröffentlicht.'
+        current_sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)
+        if [[ "$current_sha" != "$GITHUB_SHA" ]]; then
+          echo '::notice::main advanced since the build started. Skipping deployment.'
           exit 0
         fi
+        echo 'current=true' >> "$GITHUB_OUTPUT"
 
-        git add -A -- docs
-        if git diff --cached --quiet -- docs; then
-          echo 'Keine Änderungen am generierten HTML.'
-          exit 0
-        fi
-
-        git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
-        git config --local user.name 'github-actions[bot]'
-        git commit -m 'Automated HTML generation for GitHub Pages'
-        generated_sha=$(git rev-parse HEAD)
-
-        if git push origin "HEAD:$TARGET_REF"; then
-          exit 0
-        fi
-
-        # Ein neuer Push kann auch zwischen Prüfung und Veröffentlichung eintreffen.
-        remote_sha=$(remote_tip)
-        if [[ "$remote_sha" == "$generated_sha" ]]; then
-          exit 0
-        fi
-        if [[ "$remote_sha" != "$base_sha" ]]; then
-          echo '::notice::Der Branch hat sich während des Pushs geändert. Der neuere Stand bleibt unverändert.'
-          exit 0
-        fi
-
-        echo '::error::Push fehlgeschlagen, obwohl der Branch unverändert ist.'
-        exit 1
+    - name: Deploy to GitHub Pages
+      if: steps.verify.outputs.current == 'true'
+      id: deployment
+      uses: actions/deploy-pages@v4
