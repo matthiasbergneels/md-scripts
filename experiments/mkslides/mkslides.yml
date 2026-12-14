@@ -1,0 +1,19 @@
+slides:
+  title: "Programmieren I: Vererbung"
+  theme: simple
+  separator: '^---[ \t]*$'
+  separator_vertical: '^----[ \t]*$'
+  separator_notes: '^Note:'
+revealjs:
+  center: false
+  transition: slide
+  transitionSpeed: slow
+  controls: true
+  progress: true
+  slideNumber: c/t
+  hash: true
+  previewLinks: true
+  pdfMaxPagesPerSlide: 1
+plugins:
+  - extra_css:
+      - ../_assets/style.css
