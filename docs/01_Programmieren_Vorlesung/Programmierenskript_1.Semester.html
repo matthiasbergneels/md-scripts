@@ -1454,7 +1454,7 @@ statement4;
 * Sie kennen die unterschiedlichen Sichtbarkeiten von Attributen und Methoden.
 * Sie können Methoden überladen.
 * Sie kennen die Begriffe der Klassenattribute und –methoden.
-* Sie können Objekte mit dem Garbage Collector zerstören.
+* Sie können erläutern, wann der Garbage Collector den Speicher eines Objekts freigeben kann.
 * Sie kennen die Begriffe Assoziation, Aggregation und Komposition
 
 
@@ -1965,21 +1965,15 @@ public class Car {
 ## Objekte löschen mit dem Garbage-Collector
 <div>
 
-* nicht mehr benötigte Objekte belasten den Speicher und müssen daher „eingesammelt“ werden
-* diese Aufgabe übernimmt der Garbage Collector
-* benötigte Objekte sind dadurch gekennzeichnet, dass sie noch referenziert sind (reachable)
-* sobald keine Referenzvariable mehr auf das Objekt verweist, wird das Objekt vom Garbage Collector zerstört (unreachable)
-* Java verfügt über eine automatische Garbage Collection
-* der Garbage Collector in Java startet, wenn die Virtual Machine für neue Objekte Speicherplatz benötigt
-* explizit kann der Garbage Collector auch über den Befehl System.gc(); gestartet werden
-* der Garbage Collector ruft den Destruktor eines Objektes
-* (**Deprecated seit Java 9, entfernt in Java 18**) Destruktoren sind parameterlose Methoden mit dem Namen
+* Der Garbage Collector gibt bei der Speicherbereinigung Speicher von Objekten frei, die nicht mehr erreichbar sind.
+* Ein Objekt ist **erreichbar** (*reachable*), wenn es von einer noch verwendbaren Referenz aus direkt oder über eine Referenzkette erreicht werden kann, z. B. über ein Array oder das Attribut eines erreichbaren Objekts.
+* Ein Objekt ist **nicht erreichbar** (*unreachable*), wenn es sich über keine solche Referenzkette mehr erreichen lässt.
+* Nicht jeder GC-Lauf untersucht den gesamten Speicher. Das Programm kann deshalb nicht vorhersagen, bei welchem Lauf der Speicher eines bestimmten Objekts freigegeben wird.
+* `System.gc()` bittet die JVM um eine Garbage Collection, erzwingt sie aber nicht.
 
-```Java
-protected void finalize();
-```
+> **Merke:** Am Breakpoint beurteilen wir die Erreichbarkeit eines Objekts, nicht den Zeitpunkt der Speicherfreigabe.
 
-> **Hinweis:** `finalize()` ist seit Java 9 deprecated und wurde in Java 18 entfernt. Moderne Alternative: `AutoCloseable` mit `try-with-resources`.
+[Java-API: `System.gc()`](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/System.html#gc())
 
 </div><!-- .element style="font-size: 0.8em;" -->
 
@@ -2125,7 +2119,6 @@ class SubClass extends SuperClass { }
   * equals() – vergleicht zwei Objekte miteinander
   * hashCode() – berechnet den Hashwert eines Objektes
   * clone() – kopiert zwei Objekte
-  * finalize() – ist der Destruktor
 * in Referenzvariablen vom Typ Object können alle beliebigen Objektreferenzen gespeichert werden (vgl. Upcast / widening reference conversion)
 
 ----
@@ -2221,9 +2214,46 @@ public enum CarBrand {
 * ein kaskadierender Aufruf super.super.x() ist nicht möglich
 * this ist eine Referenzvariable, die beim Anlegen des Objekts automatisch erzeugt wird und auf das aktuelle Objekt zeigt
 * über die this-Referenz können eigene Methoden, Instanz- und Klassenattribute angesprochen werden
-* mithilfe von this(Übergabeparamter) oder super(Übergabeparameter) können Konstruktoren verkettet werden
-* this() und super() müssen bei verketteten Konstruktoraufrufen immer die als erste Anweisung im Konstruktor stehen
-* this() verweist auf Konstruktoren der aktuellen und super() auf Konstruktoren der Superklasse
+* mit `this(...)` wird ein anderer Konstruktor derselben Klasse aufgerufen, mit `super(...)` ein Konstruktor der direkten Superklasse
+* **Bis Java 24 (ohne Preview):** Ein explizites `this(...)` oder `super(...)` muss die erste Anweisung im Konstruktor sein.
+* **Ab Java 25:** Vor dem expliziten Konstruktoraufruf sind bestimmte Anweisungen erlaubt (*Flexible Constructor Bodies*). Der Aufruf darf trotzdem weiterhin an erster Stelle stehen.
+* Ohne explizites `this(...)` oder `super(...)` ruft Java weiterhin zuerst implizit `super()` auf. Dafür muss ein zugänglicher parameterloser Konstruktor der Superklasse existieren.
+
+----
+### Was darf vor `super(...)` stehen?
+
+<div>
+
+* **Erlaubt:** Parameter prüfen, lokale Variablen berechnen, statische Hilfsmethoden aufrufen oder bei fehlenden Werten einen Standardwert einsetzen.
+* **Auch erlaubt:** Ein in der aktuellen Klasse deklariertes Instanzattribut ohne Initialwert in der Deklaration mit einer einfachen Zuweisung `=` setzen, z. B. `this.breed = selectedBreed;`.
+* **Nicht erlaubt:** Instanzattribute des entstehenden Objekts lesen, geerbte Instanzattribute setzen, Instanzmethoden auf dem entstehenden Objekt aufrufen oder `this` als Referenz weitergeben. Das gilt auch ohne ausgeschriebenes `this` oder `super`.
+* `++` und `+=` lesen den bisherigen Wert und sind deshalb für solche Instanzattribute davor nicht erlaubt.
+
+Die Regeln gelten auch vor `this(...)` und für die Argumente des jeweiligen Konstruktoraufrufs. Mehr dazu: [JEP 513](https://openjdk.org/jeps/513) und [Java-Sprachspezifikation § 8.8.7](https://docs.oracle.com/javase/specs/jls/se25/html/jls-8.html#jls-8.8.7).
+
+</div><!-- .element style="font-size: 0.8em;" -->
+
+----
+### Beispiel: `Animal` und `Dog` (ab Java 25)
+
+Ausschnitt aus `Dog extends Animal`: Fehlt die Rasse, wird der Standardwert `"Unbekannt"` verwendet. `Animal` bleibt unverändert.
+
+```Java
+private String breed;
+
+public Dog(String name, float weight, float height, String breed) {
+  String selectedBreed = breed;
+  if (selectedBreed == null || selectedBreed.isBlank()) {
+    selectedBreed = "Unbekannt";
+  }
+  this.breed = selectedBreed;  // OK: eigenes Instanzattribut setzen
+  // this.breed.isBlank();    // Fehler: Instanzattribut lesen
+  // getName();               // Fehler: geerbte Instanzmethode aufrufen
+  super(name, weight, height);
+}
+```
+
+`selectedBreed` ist eine lokale Variable. `this.breed` gehört dagegen zum Hund, der gerade erzeugt wird. Vor `super(...)` darf der Konstruktor dieses eigene Feld setzen, aber nicht lesen. Geerbte Instanzattribute darf er auch dann nicht setzen, wenn sie sichtbar wären.
 
 ---
 ## Casting von Referenztypen
