@@ -1951,10 +1951,11 @@ public class Car {
 ## Objekte löschen mit dem Garbage-Collector
 <div>
 
-* Der Garbage Collector kann Speicher von Objekten freigeben, die das laufende Programm nicht mehr erreichen kann.
+* Der Garbage Collector gibt bei der Speicherbereinigung Speicher von Objekten frei, die nicht mehr erreichbar sind.
 * Ein Objekt ist **erreichbar** (*reachable*), wenn es von einer noch verwendbaren Referenz aus direkt oder über eine Referenzkette erreicht werden kann, z. B. über ein Array oder das Attribut eines erreichbaren Objekts.
-* Ein Objekt ist **nicht erreichbar** (*unreachable*), wenn es keine solche Referenzkette mehr gibt. Der Speicher **kann** dann freigegeben werden. Ob und wann das geschieht, ist nicht garantiert.
-* `System.gc()` bittet die JVM, eine Garbage Collection in Betracht zu ziehen. Der Aufruf garantiert weder, dass ein bestimmtes Objekt eingesammelt wird, noch wann Speicher freigegeben wird.
+* Ein Objekt ist **nicht erreichbar** (*unreachable*), wenn es sich über keine solche Referenzkette mehr erreichen lässt.
+* Nicht jeder GC-Lauf untersucht den gesamten Speicher. Das Programm kann deshalb nicht vorhersagen, bei welchem Lauf der Speicher eines bestimmten Objekts freigegeben wird.
+* `System.gc()` bittet die JVM um eine Garbage Collection, erzwingt sie aber nicht.
 
 > **Merke:** Am Breakpoint beurteilen wir die Erreichbarkeit eines Objekts, nicht den Zeitpunkt der Speicherfreigabe.
 
